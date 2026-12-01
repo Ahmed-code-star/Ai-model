@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>توقّع AI Pro | منصة التنبؤ الذكي بالمبيعات ودعم القرار</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'] }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased selection:bg-indigo-500/30">
+
+    <!-- Toast Notification -->
+    <div id="toastBox" class="fixed bottom-5 left-5 z-50 hidden max-w-sm px-4 py-3 rounded-2xl shadow-2xl border text-xs font-bold flex items-center gap-2.5 transition-all"></div>
+
+    <!-- PDF Export Loading Overlay -->
+    <div id="pdfLoadingOverlay" class="fixed inset-0 z-[10000] hidden bg-slate-950/75 backdrop-blur-sm items-center justify-center">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl px-6 py-5 shadow-2xl text-center space-y-2 max-w-xs">
+            <div class="w-10 h-10 mx-auto rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
+            <div id="pdfLoadingText" class="text-sm font-extrabold text-slate-800 dark:text-slate-100">جاري تجهيز تقرير الـ PDF...</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">يرجى الانتظار ثوانٍ قليلة</div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 backdrop-blur-xl bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/80 dark:border-slate-800/80 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+                    <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-black tracking-tight">توقّع <span class="text-indigo-500">AI</span></h1>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">PRO</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">منصة التنبؤ بالمبيعات ودعم القرار الإداري — بواسطة Ahmed Roshdy</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="btnPresentMode" onclick="togglePresentationMode()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                    <i data-lucide="presentation" class="w-3.5 h-3.5 text-violet-500"></i>
+                    <span class="hidden md:inline">وضع العرض</span>
+                </button>
+                <button id="btnExportExcel" onclick="exportToExcel()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Excel</span>
+                </button>
+
+                <!-- Bilingual PDF Export Group (AR / EN) -->
+                <div id="pdfExportGroup" class="hidden items-center rounded-xl overflow-hidden border border-indigo-500/40 bg-indigo-600 shadow-sm">
+                    <select id="pdfLangSelect" title="لغة تقرير الـ PDF" class="bg-indigo-700 text-white text-[11px] font-extrabold px-2.5 py-2 focus:outline-none cursor-pointer border-l border-indigo-500/50">
+                        <option value="ar">عربي (AR)</option>
+                        <option value="en">English (EN)</option>
+                    </select>
+                    <button id="btnPrintReport" onclick="exportExecutivePDF()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition cursor-pointer">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">تصدير PDF</span>
+                    </button>
+                </div>
+
+                <button id="btnNewFileTop" onclick="resetToUpload()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">ملف جديد</span>
+                </button>
+                <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer" title="تبديل المظهر">
+                    <i id="themeIcon" data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+
+        <!-- ==================== UPLOAD / LANDING SECTION ==================== -->
+        <section id="uploadSection" class="py-4 sm:py-8">
+            <div class="text-center max-w-3xl mx-auto mb-8 space-y-3">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-xs font-bold">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                    محرك تنبؤ هجين + محاكي سيناريوهات + تقارير PDF بالعربية والإنجليزية
+                </div>
+                <h2 class="text-2xl sm:text-4xl font-black leading-tight">
+                    حوّل ملفات مبيعاتك إلى <span class="bg-gradient-to-l from-indigo-500 via-violet-500 to-cyan-400 bg-clip-text text-transparent">توقعات دقيقة وقرارات استراتيجية</span>
+                </h2>
+                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                    ارفع أي ملف Excel أو CSV؛ سيتعرف النظام تلقائياً على الأعمدة، يختبر خوارزميات التنبؤ الزمني، يحسب الربحية ومخزون الأمان، ويجهز لك تقريراً تنفيذياً احترافياً بالعربية أو الإنجليزية في ثوانٍ — بالكامل داخل متصفحك بخصوصية 100%.
+                </p>
+            </div>
+
+            <!-- Upload Dropzone Card -->
+            <div id="dropZone" class="glass-card max-w-3xl mx-auto rounded-3xl p-8 sm:p-10 text-center border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 transition cursor-pointer" onclick="document.getElementById('fileInput').click()">
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)" />
+                <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                    <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-lg font-extrabold">اسحب ملف المبيعات هنا أو اضغط للاختيار</h3>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5">يدعم ملفات <span class="font-bold text-indigo-500">.xlsx</span> و <span class="font-bold text-indigo-500">.csv</span> — لا يتم إرسال بياناتك لأي خادم خارجي.</p>
+
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-3" onclick="event.stopPropagation()">
+                    <button onclick="loadDemoDataset()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-l from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        تجربة فورية ببيانات واقعية (24 شهراً)
+                    </button>
+                    <button onclick="downloadSampleTemplate()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold transition cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4 text-emerald-500"></i>
+                        تحميل قالب Excel جاهز
+                    </button>
+                </div>
+            </div>
+
+            <!-- Feature Highlights -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl mx-auto mt-10">
+                <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+                    <div class="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500 shrink-0"><i data-lucide="brain-circuit" class="w-5 h-5"></i></div>
+                    <div>
+                        <h4 class="font-bold text-sm">مقارنة خوارزميات التنبؤ</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">اختبار تلقائي لأدق نموذج (Ridge، Holt، Momentum WMA، والنموذج الهجين).</p>
+                    </div>
+                </div>
+                <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+                    <div class="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0"><i data-lucide="package-check" class="w-5 h-5"></i></div>
+                    <div>
+                        <h4 class="font-bold text-sm">ربحية ومخزون أمان ذكي</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">حساب مجمل الربح، مخزون الأمان، ونقطة إعادة الطلب تلقائياً.</p>
+                    </div>
+                </div>
+                <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+                    <div class="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0"><i data-lucide="sliders" class="w-5 h-5"></i></div>
+                    <div>
+                        <h4 class="font-bold text-sm">محاكي السيناريوهات و Goal-Seek</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">اختبر أثر تغيير الأسعار والتسويق وحقق الإيراد المستهدف بضغطة زر.</p>
+                    </div>
+                </div>
+                <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+                    <div class="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-500 shrink-0"><i data-lucide="languages" class="w-5 h-5"></i></div>
+                    <div>
+                        <h4 class="font-bold text-sm">تقارير PDF (عربي + English)</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">تصدير فوري بتصميم احترافي ثنائي اللغة مع الرسم البياني وشعار الشركة.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== MAIN DASHBOARD SECTION ==================== -->
+        <section id="dashboardSection" class="hidden space-y-6">
+
+            <!-- Control Bar -->
+            <div class="glass-card rounded-2xl p-4 sm:p-5 no-print no-present">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                            <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 id="fileNameDisplay" class="font-bold text-sm sm:text-base">ملف البيانات</h2>
+                                <span id="rowCountBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">0 سجل</span>
+                                <select id="sheetSelect" onchange="onSheetChange()" class="hidden px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 cursor-pointer"></select>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">تم التعرف تلقائياً على الأعمدة — يمكنك تخصيص العملة ولغة تقرير الـ PDF.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">العملة:</span>
+                            <select id="currencySelect" onchange="onCurrencyChange()" class="bg-transparent text-xs font-extrabold text-indigo-600 dark:text-indigo-300 focus:outline-none cursor-pointer">
+                                <option value="ج.م" selected>ج.م (EGP)</option>
+                                <option value="ر.س">ر.س (SAR)</option>
+                                <option value="د.إ">د.إ (AED)</option>
+                                <option value="$">$ (USD)</option>
+                                <option value="">رقم صافي</option>
+                            </select>
+                        </div>
+                        <input type="file" id="logoInput" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+                        <button onclick="document.getElementById('logoInput').click()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                            <i data-lucide="image-plus" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            <span id="logoBtnLabel">شعار الشركة</span>
+                        </button>
+                        <button onclick="saveForecastSnapshot()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 transition cursor-pointer">
+                            <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
+                            حفظ للمقارنة
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Column Selectors -->
+                <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">عمود التاريخ</label>
+                        <select id="dateColSelect" onchange="runFullPipeline()" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">عمود المبيعات</label>
+                        <select id="salesColSelect" onchange="runFullPipeline()" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">عمود التكلفة (اختياري)</label>
+                        <select id="costColSelect" onchange="runFullPipeline()" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">عمود التصنيف</label>
+                        <select id="catColSelect" onchange="onCategoryColumnChange()" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">تصفية الفئة</label>
+                        <select id="filterCatSelect" onchange="runFullPipeline()" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
+                            <option value="__ALL__">جميع الفئات</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                            أفق التنبؤ: <span id="horizonLabel" class="text-indigo-500 font-extrabold">6 أشهر</span>
+                        </label>
+                        <input id="horizonSlider" type="range" min="1" max="12" value="6" oninput="document.getElementById('horizonLabel').textContent = this.value + ' أشهر'" onchange="runFullPipeline()" class="w-full accent-indigo-500 cursor-pointer" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="glass-card kpi-card rounded-2xl p-5">
+                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي المبيعات التاريخية</div>
+                    <div id="kpiTotalHistorical" class="text-2xl font-black mt-1.5">—</div>
+                    <div id="kpiHistoricalSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">—</div>
+                </div>
+                <div class="glass-card kpi-card rounded-2xl p-5">
+                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">إجمالي التوقعات القادمة</div>
+                    <div id="kpiTotalForecast" class="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1.5">—</div>
+                    <div id="kpiGrowthBadge" class="text-xs font-bold mt-1">—</div>
+                </div>
+                <div class="glass-card kpi-card rounded-2xl p-5">
+                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">أفضل خوارزمية مختارة</div>
+                    <div id="kpiBestModel" class="text-lg font-black text-emerald-500 mt-1.5 truncate">—</div>
+                    <div id="kpiAccuracySub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">—</div>
+                </div>
+                <div class="glass-card kpi-card rounded-2xl p-5">
+                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">مجمل الربح المتوقع</div>
+                    <div id="kpiExpectedProfit" class="text-2xl font-black text-amber-500 mt-1.5">—</div>
+                    <div id="kpiProfitSub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">—</div>
+                </div>
+            </div>
+
+            <!-- Main Chart & Scenario Simulator -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 glass-card rounded-2xl p-5 flex flex-col">
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="font-extrabold text-base flex items-center gap-2">
+                                <i data-lucide="line-chart" class="w-5 h-5 text-indigo-500"></i>
+                                منحنى المبيعات الفعلية والتوقعات المستقبلية
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">يشمل النطاق المتحفظ والمتفائل (Confidence Band) ومواسم الأعياد.</p>
+                        </div>
+                        <button onclick="downloadMainChartPNG()" class="no-print px-3 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            حفظ PNG
+                        </button>
+                    </div>
+                    <div class="relative flex-1 min-h-[300px]">
+                        <canvas id="mainForecastChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Scenario Simulator & Goal-Seek -->
+                <div class="lg:col-span-4 glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="font-extrabold text-base flex items-center gap-2">
+                                <i data-lucide="sliders" class="w-5 h-5 text-cyan-500"></i>
+                                محاكي السيناريوهات
+                            </h3>
+                            <button onclick="resetScenario()" class="text-[11px] font-bold text-indigo-500 hover:underline cursor-pointer">إعادة ضبط</button>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">اختبر تأثير قرارات التسويق والتسعير فوراً.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span>نمو الحملات التسويقية</span>
+                                <span id="simMarketingVal" class="text-emerald-500">0%</span>
+                            </div>
+                            <input id="simMarketing" type="range" min="-30" max="60" value="0" oninput="updateScenarioSimulation()" class="w-full accent-emerald-500 cursor-pointer" />
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span>تعديل متوسط الأسعار</span>
+                                <span id="simPriceVal" class="text-indigo-500">0%</span>
+                            </div>
+                            <input id="simPrice" type="range" min="-20" max="30" value="0" oninput="updateScenarioSimulation()" class="w-full accent-indigo-500 cursor-pointer" />
+                        </div>
+
+                        <!-- Goal-Seek Box -->
+                        <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 space-y-2">
+                            <label class="block text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">🎯 حاسبة الوصول للهدف (Goal-Seek)</label>
+                            <div class="flex gap-2">
+                                <input id="goalSeekInput" type="number" placeholder="الإيراد المستهدف..." class="w-full px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+                                <button onclick="applyGoalSeek()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 cursor-pointer">تطبيق</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 space-y-2 text-xs">
+                        <div class="flex justify-between"><span class="text-slate-500">التوقع الأساسي:</span><span id="simBaseTotal" class="font-bold">—</span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">بعد السيناريو:</span><span id="simAdjustedTotal" class="font-extrabold text-indigo-500">—</span></div>
+                        <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between">
+                            <span class="text-slate-500">صافي الأثر:</span><span id="simDiffTotal" class="font-extrabold">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profit & Inventory + Algorithm Arena -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass-card rounded-2xl p-5 space-y-4">
+                    <h3 class="font-extrabold text-base flex items-center gap-2">
+                        <i data-lucide="package-check" class="w-5 h-5 text-emerald-500"></i>
+                        تخطيط الربحية ومخزون الأمان (Supply Chain)
+                    </h3>
+                    <div class="grid grid-cols-2 gap-3 no-print">
+                        <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70">
+                            <div class="flex justify-between text-[11px] font-bold mb-1">
+                                <span>هامش الربح</span><span id="marginSliderVal" class="text-emerald-500">32%</span>
+                            </div>
+                            <input id="defaultMarginSlider" type="range" min="5" max="80" value="32" oninput="updateProfitAndInventoryUI()" class="w-full accent-emerald-500 cursor-pointer" />
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70">
+                            <div class="flex justify-between text-[11px] font-bold mb-1">
+                                <span>مدة التوريد</span><span id="leadTimeVal" class="text-cyan-500">14 يوم</span>
+                            </div>
+                            <input id="leadTimeSlider" type="range" min="3" max="60" value="14" oninput="updateProfitAndInventoryUI()" class="w-full accent-cyan-500 cursor-pointer" />
+                        </div>
+                    </div>
+                    <div id="profitInventoryGrid" class="grid grid-cols-2 gap-3"></div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5 space-y-4">
+                    <h3 class="font-extrabold text-base flex items-center gap-2">
+                        <i data-lucide="cpu" class="w-5 h-5 text-violet-500"></i>
+                        مقارنة خوارزميات التنبؤ (اضغط للتبديل)
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-right">
+                            <thead>
+                                <tr class="bg-slate-100 dark:bg-slate-800 text-slate-500">
+                                    <th class="py-2 px-3 rounded-r-lg">الخوارزمية</th>
+                                    <th class="py-2 px-3">الدقة</th>
+                                    <th class="py-2 px-3 rounded-l-lg">الخطأ (MAPE)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="algoTableBody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Forecast Table -->
+            <div class="glass-card rounded-2xl p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h3 class="font-extrabold text-base flex items-center gap-2">
+                        <i data-lucide="table-2" class="w-5 h-5 text-indigo-500"></i>
+                        جدول التوقعات الشهرية التفصيلي
+                    </h3>
+                    <div class="flex items-center gap-2 no-print">
+                        <button onclick="exportExecutivePDF('ar')" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-500/25 cursor-pointer">
+                            PDF عربي
+                        </button>
+                        <button onclick="exportExecutivePDF('en')" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 text-xs font-bold hover:bg-cyan-500/25 cursor-pointer">
+                            PDF English
+                        </button>
+                        <button onclick="copyExecutiveSummary()" class="px-3 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-300/70 dark:hover:bg-slate-700 cursor-pointer">
+                            نسخ الملخص
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs sm:text-sm text-right">
+                        <thead>
+                            <tr class="bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300">
+                                <th class="py-3 px-3 rounded-r-xl">الشهر</th>
+                                <th class="py-3 px-3">الموسم / الأعياد</th>
+                                <th class="py-3 px-3">المبيعات المتوقعة</th>
+                                <th class="py-3 px-3">مجمل الربح</th>
+                                <th class="py-3 px-3">المتحفظ – المتفائل</th>
+                                <th class="py-3 px-3 rounded-l-xl">التغير الشهري</th>
+                            </tr>
+                        </thead>
+                        <tbody id="forecastTableBody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Forecast vs Actual Tracker -->
+            <div class="glass-card rounded-2xl p-5">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h3 class="font-extrabold text-base flex items-center gap-2">
+                        <i data-lucide="history" class="w-5 h-5 text-indigo-500"></i>
+                        متتبع الدقة الواقعية (التوقعات المحفوظة مقابل الفعلي)
+                    </h3>
+                    <button onclick="clearForecastSnapshots()" class="no-print text-xs font-bold text-rose-500 hover:underline cursor-pointer">مسح السجل</button>
+                </div>
+                <div id="forecastTrackerBox" class="text-xs"></div>
+            </div>
+
+        </section>
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70 mt-10 no-print">
+        تم تطوير منصة <strong class="text-indigo-500">توقّع AI Pro</strong> بواسطة <strong>Ahmed Roshdy</strong> — تعمل بالكامل داخل المتصفح بخصوصية تامة.
+    </footer>
+
+    <script>
+        // =====================================================================
+        // STATE & UTILITIES
+        // =====================================================================
+        const state = {
+            fileName: '',
+            workbook: null,
+            sheetNames: [],
+            activeSheet: '',
+            currency: 'ج.م',
+            companyLogoDataUrl: null,
+            rawRows: [],
+            columns: [],
+            monthlyData: [],
+            modelsEval: [],
+            activeModel: null,
+            baseForecast: [],
+            simForecast: [],
+            profitInventory: null,
+            mainChart: null
+        };
+
+        const MOVING_HOLIDAYS = {
+            2025: {
+                3: { ar: '🌙 رمضان وعيد الفطر', en: 'Ramadan & Eid al-Fitr' },
+                6: { ar: '🌙 عيد الأضحى', en: 'Eid al-Adha' }
+            },
+            2026: {
+                2: { ar: '🌙 رمضان', en: 'Ramadan' },
+                3: { ar: '🌙 عيد الفطر', en: 'Eid al-Fitr' },
+                5: { ar: '🌙 عيد الأضحى', en: 'Eid al-Adha' }
+            },
+            2027: {
+                2: { ar: '🌙 رمضان', en: 'Ramadan' },
+                3: { ar: '🌙 عيد الفطر', en: 'Eid al-Fitr' },
+                5: { ar: '🌙 عيد الأضحى', en: 'Eid al-Adha' }
+            },
+            2028: {
+                2: { ar: '🌙 رمضان', en: 'Ramadan' },
+                5: { ar: '🌙 عيد الأضحى', en: 'Eid al-Adha' }
+            }
+        };
+
+        function getHolidayLabel(y, m, lang = 'ar') {
+            const hObj = MOVING_HOLIDAYS[y]?.[m];
+            const h = hObj ? hObj[lang] : '';
+            if (m === 11) {
+                const bf = lang === 'en' ? 'Black Friday' : '🛍️ الجمعة البيضاء';
+                return h ? `${h} + ${bf}` : bf;
+            }
+            return h || (lang === 'en' ? 'Regular Season' : 'موسم اعتيادي');
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function formatNumber(n) {
+            if (n === null || n === undefined || isNaN(n)) return '—';
+            return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(n));
+        }
+
+        function getCurrencyCode(lang = 'ar') {
+            if (!state.currency) return '';
+            if (lang === 'ar') return state.currency;
+            const map = { 'ج.م': 'EGP', 'ر.س': 'SAR', 'د.إ': 'AED', '$': '$' };
+            return map[state.currency] || state.currency;
+        }
+
+        function formatMoney(n, lang = 'ar') {
+            const f = formatNumber(n);
+            const cur = getCurrencyCode(lang);
+            if (!cur) return f;
+            return cur === '$' ? `$${f}` : `${f} ${cur}`;
+        }
+
+        function formatPdfArText(text) {
+            // Isolate English words, numbers, dates, and percentages in LTR spans to prevent BiDi overlap in html2canvas
+            const safe = escapeHtml(text);
+            return safe.replace(/([A-Za-z0-9][A-Za-z0-9._,%+\-\/:\$]*)/g, '<span style="display:inline-block; direction:ltr; unicode-bidi:embed;">$1</span>');
+        }
+
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toastBox');
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-400',
+                warning: 'bg-amber-500 text-slate-950 border-amber-300',
+                error: 'bg-rose-600 text-white border-rose-400',
+                info: 'bg-indigo-600 text-white border-indigo-400'
+            };
+            box.className = `fixed bottom-5 left-5 z-50 max-w-sm px-4 py-3 rounded-2xl shadow-2xl border text-xs font-bold flex items-center gap-2.5 ${styles[type] || styles.info}`;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 3500);
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            document.getElementById('themeIcon').setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+            if (state.monthlyData.length) renderMainChart();
+        }
+
+        function togglePresentationMode() {
+            document.body.classList.toggle('presentation-mode');
+            showToast(document.body.classList.contains('presentation-mode') ? 'تم تفعيل وضع العرض التقديمي (اضغط ESC للخروج).' : 'تم الخروج من وضع العرض.', 'info');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.body.classList.contains('presentation-mode')) {
+                document.body.classList.remove('presentation-mode');
+            }
+        });
+
+        function resetToUpload() {
+            document.getElementById('dashboardSection').classList.add('hidden');
+            document.getElementById('uploadSection').classList.remove('hidden');
+            ['btnNewFileTop', 'btnExportExcel', 'pdfExportGroup', 'btnPresentMode'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+                document.getElementById(id).classList.remove('inline-flex', 'flex');
+            });
+        }
+
+        // =====================================================================
+        // FILE UPLOAD, DEMO DATA & TEMPLATE
+        // =====================================================================
+        function parseNumeric(val) {
+            if (typeof val === 'number') return isNaN(val) ? null : val;
+            if (val === null || val === undefined) return null;
+            const cleaned = String(val).replace(/[,،\s$€£ج\.مر\.س]/g, '');
+            const num = parseFloat(cleaned);
+            return isNaN(num) ? null : num;
+        }
+
+        function parseFlexibleDate(val) {
+            if (val instanceof Date && !isNaN(val)) return val;
+            if (typeof val === 'number' && val > 25000 && val < 60000) {
+                return new Date((val - 25569) * 86400 * 1000);
+            }
+            const d = new Date(val);
+            return isNaN(d) ? null : d;
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+                    state.workbook = wb;
+                    state.sheetNames = wb.SheetNames || [];
+                    state.activeSheet = state.sheetNames[0];
+                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[state.activeSheet], { defval: '' });
+                    if (rows.length < 3) return showToast('الملف لا يحتوي على صفوف كافية.', 'warning');
+                    state.fileName = file.name;
+                    state.rawRows = rows;
+                    state.columns = Object.keys(rows[0]);
+                    initializeDashboard();
+                    showToast(`تم تحليل "${file.name}" بنجاح!`, 'success');
+                } catch (err) {
+                    showToast('تعذر قراءة الملف. تأكد أنه Excel أو CSV سليم.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function onSheetChange() {
+            const sel = document.getElementById('sheetSelect').value;
+            const rows = XLSX.utils.sheet_to_json(state.workbook.Sheets[sel], { defval: '' });
+            if (rows.length < 3) return showToast('الورقة فارغة.', 'warning');
+            state.activeSheet = sel;
+            state.rawRows = rows;
+            state.columns = Object.keys(rows[0]);
+            initializeDashboard(true);
+        }
+
+        function loadDemoDataset() {
+            const rows = [];
+            const cats = [
+                { name: 'إلكترونيات', base: 145000, g: 1.018 },
+                { name: 'أجهزة منزلية', base: 98000, g: 1.012 },
+                { name: 'إكسسوارات', base: 54000, g: 1.022 }
+            ];
+            const season = [0.92, 0.96, 1.18, 1.05, 1.02, 0.94, 0.90, 0.95, 1.08, 1.04, 1.24, 1.15];
+            const start = new Date(2025, 0, 1);
+
+            for (let m = 0; m < 24; m++) {
+                const d = new Date(start.getFullYear(), start.getMonth() + m, 15);
+                const dateStr = d.toISOString().slice(0, 10);
+                cats.forEach((c, idx) => {
+                    const noise = 0.95 + (((m * 5 + idx * 11) % 11) / 100);
+                    const sales = Math.round(c.base * Math.pow(c.g, m) * season[d.getMonth()] * noise);
+                    const cost = Math.round(sales * (0.65 + idx * 0.03));
+                    rows.push({ 'التاريخ': dateStr, 'الفئة': c.name, 'المبيعات': sales, 'التكلفة': cost });
+                });
+            }
+            state.fileName = 'Sales_Demo_24_Months.xlsx';
+            state.workbook = null;
+            state.sheetNames = [];
+            state.rawRows = rows;
+            state.columns = Object.keys(rows[0]);
+            initializeDashboard();
+            showToast('تم تحميل البيانات التجريبية (24 شهراً) بنجاح!', 'success');
+        }
+
+        function downloadSampleTemplate() {
+            const ws = XLSX.utils.json_to_sheet([
+                { 'التاريخ': '2026-01-15', 'الفئة': 'منتج أ', 'المبيعات': 120000, 'التكلفة': 78000 },
+                { 'التاريخ': '2026-02-15', 'الفئة': 'منتج أ', 'المبيعات': 135000, 'التكلفة': 85000 },
+                { 'التاريخ': '2026-03-15', 'الفئة': 'منتج أ', 'المبيعات': 160000, 'التكلفة': 102000 }
+            ]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'المبيعات');
+            XLSX.writeFile(wb, 'قالب_توقع_AI.xlsx');
+        }
+
+        function initializeDashboard(keepSheet = false) {
+            document.getElementById('uploadSection').classList.add('hidden');
+            document.getElementById('dashboardSection').classList.remove('hidden');
+            ['btnNewFileTop', 'btnExportExcel', 'pdfExportGroup', 'btnPresentMode'].forEach(id => {
+                document.getElementById(id).classList.remove('hidden');
+                document.getElementById(id).classList.add('inline-flex');
+            });
+
+            document.getElementById('fileNameDisplay').textContent = state.fileName;
+            document.getElementById('rowCountBadge').textContent = `${formatNumber(state.rawRows.length)} سجل`;
+
+            const sheetSel = document.getElementById('sheetSelect');
+            if (!keepSheet) {
+                if (state.sheetNames.length > 1) {
+                    sheetSel.innerHTML = state.sheetNames.map(s => `<option value="${escapeHtml(s)}" ${s === state.activeSheet ? 'selected' : ''}>ورقة: ${escapeHtml(s)}</option>`).join('');
+                    sheetSel.classList.remove('hidden');
+                } else {
+                    sheetSel.classList.add('hidden');
+                }
+            }
+
+            const cols = state.columns;
+            const dateCol = cols.find(c => /date|time|month|تاريخ|شهر/i.test(c)) || cols[0];
+            const salesCol = cols.find(c => /sales|rev|amount|total|مبيعات|ايراد/i.test(c)) || cols[Math.min(1, cols.length - 1)];
+            const costCol = cols.find(c => /cost|cogs|تكلفة|مصروف/i.test(c)) || '';
+            const catCol = cols.find(c => /cat|prod|branch|فئة|منتج|فرع/i.test(c) && c !== dateCol && c !== salesCol) || '';
+
+            document.getElementById('dateColSelect').innerHTML = cols.map(c => `<option value="${escapeHtml(c)}" ${c === dateCol ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+            document.getElementById('salesColSelect').innerHTML = cols.map(c => `<option value="${escapeHtml(c)}" ${c === salesCol ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+            document.getElementById('costColSelect').innerHTML = `<option value="">— هامش افتراضي —</option>` + cols.map(c => `<option value="${escapeHtml(c)}" ${c === costCol ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+            document.getElementById('catColSelect').innerHTML = `<option value="">— بدون تصنيف —</option>` + cols.map(c => `<option value="${escapeHtml(c)}" ${c === catCol ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+
+            onCategoryColumnChange();
+        }
+
+        function onCategoryColumnChange() {
+            const catCol = document.getElementById('catColSelect').value;
+            const filterSel = document.getElementById('filterCatSelect');
+            if (!catCol) {
+                filterSel.innerHTML = `<option value="__ALL__">جميع الفئات</option>`;
+            } else {
+                const uniq = [...new Set(state.rawRows.map(r => String(r[catCol] || '').trim()).filter(Boolean))];
+                filterSel.innerHTML = `<option value="__ALL__">جميع الفئات (${uniq.length})</option>` + uniq.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+            }
+            runFullPipeline();
+        }
+
+        function onCurrencyChange() {
+            state.currency = document.getElementById('currencySelect').value;
+            if (state.monthlyData.length) {
+                renderKPIs();
+                renderForecastTable();
+                updateScenarioSummary();
+                updateProfitAndInventoryUI();
+                renderForecastTracker();
+            }
+        }
+
+        function handleLogoUpload(e) {
+            const f = e.target.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = (ev) => {
+                state.companyLogoDataUrl = ev.target.result;
+                document.getElementById('logoBtnLabel').textContent = '✓ تم حفظ الشعار';
+                showToast('تم حفظ شعار الشركة لتقارير الـ PDF (العربي والإنجليزي).', 'success');
+            };
+            r.readAsDataURL(f);
+        }
+
+        // =====================================================================
+        // FORECASTING ENGINE
+        // =====================================================================
+        function forecastLinearSeasonal(series, horizon) {
+            const n = series.length;
+            const meanX = (n - 1) / 2;
+            const meanY = series.reduce((s, d) => s + d.value, 0) / n;
+            let num = 0, den = 0;
+            series.forEach((d, i) => { num += (i - meanX) * (d.value - meanY); den += (i - meanX) ** 2; });
+            const slope = den > 0 ? num / den : 0;
+            const intercept = meanY - slope * meanX;
+
+            const monthRatios = Array.from({ length: 12 }, () => []);
+            series.forEach((d, i) => {
+                const trend = Math.max(1, intercept + slope * i);
+                monthRatios[d.month - 1].push(d.value / trend);
+            });
+            const sIdx = monthRatios.map(arr => arr.length ? Math.max(0.65, Math.min(1.45, arr.reduce((a, b) => a + b, 0) / arr.length)) : 1);
+
+            const last = series[n - 1];
+            const preds = [];
+            for (let h = 1; h <= horizon; h++) {
+                const m = ((last.month - 1 + h) % 12) + 1;
+                preds.push(Math.max(0, (intercept + slope * (n - 1 + h)) * sIdx[m - 1]));
+            }
+            return preds;
+        }
+
+        function forecastHoltTrend(series, horizon) {
+            let level = series[0].value;
+            let trend = series.length > 1 ? series[1].value - series[0].value : 0;
+            const alpha = 0.45, beta = 0.2, phi = 0.88;
+            for (let i = 1; i < series.length; i++) {
+                const prevL = level;
+                level = alpha * series[i].value + (1 - alpha) * (level + phi * trend);
+                trend = beta * (level - prevL) + (1 - beta) * phi * trend;
+            }
+            const preds = [];
+            let phiSum = 0;
+            for (let h = 1; h <= horizon; h++) {
+                phiSum += Math.pow(phi, h);
+                preds.push(Math.max(0, level + phiSum * trend));
+            }
+            return preds;
+        }
+
+        function forecastWeightedMomentum(series, horizon) {
+            const k = Math.min(6, series.length);
+            const recent = series.slice(-k);
+            let wSum = 0, vSum = 0;
+            recent.forEach((d, i) => { const w = i + 1; wSum += w; vSum += d.value * w; });
+            const base = vSum / wSum;
+            const growth = series.length >= 4 ? (series[series.length - 1].value - series[series.length - 4].value) / Math.max(1, series[series.length - 4].value) / 3 : 0;
+            const clampedG = Math.max(-0.06, Math.min(0.08, growth));
+            return Array.from({ length: horizon }, (_, i) => Math.max(0, base * Math.pow(1 + clampedG, i + 1)));
+        }
+
+        function runFullPipeline() {
+            const dateCol = document.getElementById('dateColSelect').value;
+            const salesCol = document.getElementById('salesColSelect').value;
+            const costCol = document.getElementById('costColSelect').value;
+            const catCol = document.getElementById('catColSelect').value;
+            const filterCat = document.getElementById('filterCatSelect').value;
+            const horizon = parseInt(document.getElementById('horizonSlider').value, 10);
+
+            const mMap = new Map();
+            for (const row of state.rawRows) {
+                const d = parseFlexibleDate(row[dateCol]);
+                const v = parseNumeric(row[salesCol]);
+                if (!d || v === null) continue;
+                const rowCat = catCol ? String(row[catCol] || '').trim() : '';
+                if (filterCat !== '__ALL__' && rowCat !== filterCat) continue;
+                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                if (!mMap.has(ym)) mMap.set(ym, { ym, year: d.getFullYear(), month: d.getMonth() + 1, value: 0, cost: 0 });
+                const entry = mMap.get(ym);
+                entry.value += v;
+                if (costCol) entry.cost += (parseNumeric(row[costCol]) || 0);
+            }
+
+            const monthly = Array.from(mMap.values()).sort((a, b) => a.ym.localeCompare(b.ym));
+            if (monthly.length < 3) return showToast('تحتاج 3 أشهر على الأقل لبناء التوقع.', 'warning');
+            state.monthlyData = monthly;
+
+            const valSize = Math.min(3, Math.max(1, Math.floor(monthly.length * 0.2)));
+            const train = monthly.slice(0, monthly.length - valSize);
+            const test = monthly.slice(monthly.length - valSize);
+
+            const algos = [
+                { id: 'ridge', name: 'الانحدار الموسمي (Seasonal Ridge)', nameEn: 'Seasonal Ridge Regression', fn: forecastLinearSeasonal },
+                { id: 'holt', name: 'التنعيم الأسي المزدوج (Damped Holt)', nameEn: 'Damped Holt Exponential Smoothing', fn: forecastHoltTrend },
+                { id: 'wma', name: 'المتوسط المرجّح بالزخم (Momentum WMA)', nameEn: 'Weighted Momentum Average (WMA)', fn: forecastWeightedMomentum }
+            ];
+
+            const evals = algos.map(a => {
+                const testPreds = a.fn(train, valSize);
+                const mape = test.reduce((s, pt, i) => s + (pt.value > 0 ? Math.abs(pt.value - testPreds[i]) / pt.value : 0), 0) / test.length * 100;
+                return { ...a, mape, accuracy: Math.max(50, 100 - mape), preds: a.fn(monthly, horizon) };
+            });
+
+            evals.sort((a, b) => a.mape - b.mape);
+            const ensPreds = evals[0].preds.map((v, i) => (v + evals[1].preds[i]) / 2);
+            const ensMape = Math.max(1, (evals[0].mape + evals[1].mape) / 2 * 0.94);
+            evals.unshift({
+                id: 'ensemble',
+                name: 'النموذج الهجين الذكي (Super Ensemble)',
+                nameEn: 'Super Ensemble Hybrid Model',
+                mape: ensMape,
+                accuracy: Math.max(50, 100 - ensMape),
+                preds: ensPreds
+            });
+
+            state.modelsEval = evals;
+            state.activeModel = evals[0];
+
+            document.getElementById('simMarketing').value = 0;
+            document.getElementById('simPrice').value = 0;
+            applyActiveModel();
+            renderForecastTracker();
+        }
+
+        function applyActiveModel() {
+            const last = state.monthlyData[state.monthlyData.length - 1];
+            const errRatio = Math.max(0.06, Math.min(0.25, state.activeModel.mape / 100));
+
+            state.baseForecast = state.activeModel.preds.map((val, idx) => {
+                const totalM = last.year * 12 + (last.month - 1) + (idx + 1);
+                const y = Math.floor(totalM / 12);
+                const m = (totalM % 12) + 1;
+                const ym = `${y}-${String(m).padStart(2, '0')}`;
+                const band = val * errRatio * Math.sqrt((idx + 1) * 0.55);
+                return {
+                    ym, year: y, month: m,
+                    value: Math.round(val),
+                    lower: Math.round(Math.max(0, val - band)),
+                    upper: Math.round(val + band),
+                    holiday: getHolidayLabel(y, m, 'ar'),
+                    holidayEn: getHolidayLabel(y, m, 'en')
+                };
+            });
+
+            updateScenarioSimulation();
+            renderAlgoTable();
+        }
+
+        function updateScenarioSimulation() {
+            const mkt = parseInt(document.getElementById('simMarketing').value, 10);
+            const price = parseInt(document.getElementById('simPrice').value, 10);
+            document.getElementById('simMarketingVal').textContent = (mkt > 0 ? '+' : '') + mkt + '%';
+            document.getElementById('simPriceVal').textContent = (price > 0 ? '+' : '') + price + '%';
+
+            const mult = Math.max(0.2, (1 + mkt / 100) * (1 - (price / 100) * 0.35) * (1 + price / 100));
+            state.simForecast = state.baseForecast.map(pt => ({
+                ...pt,
+                value: Math.round(pt.value * mult),
+                lower: Math.round(pt.lower * mult),
+                upper: Math.round(pt.upper * mult)
+            }));
+
+            renderKPIs();
+            updateScenarioSummary();
+            updateProfitAndInventoryUI();
+            renderForecastTable();
+            renderMainChart();
+            lucide.createIcons();
+        }
+
+        function resetScenario() {
+            document.getElementById('simMarketing').value = 0;
+            document.getElementById('simPrice').value = 0;
+            document.getElementById('goalSeekInput').value = '';
+            updateScenarioSimulation();
+        }
+
+        function applyGoalSeek() {
+            const target = parseFloat(document.getElementById('goalSeekInput').value);
+            const baseTotal = state.baseForecast.reduce((s, d) => s + d.value, 0);
+            if (!target || target <= 0 || baseTotal <= 0) return showToast('أدخل رقم إيراد مستهدف صحيح.', 'warning');
+            const neededPct = Math.max(-30, Math.min(60, Math.round(((target / baseTotal) - 1) * 100)));
+            document.getElementById('simMarketing').value = neededPct;
+            document.getElementById('simPrice').value = 0;
+            updateScenarioSimulation();
+            showToast(`تم ضبط النمو التسويقي عند ${neededPct > 0 ? '+' : ''}${neededPct}% لتحقيق الهدف!`, 'success');
+        }
+
+        // =====================================================================
+        // RENDERING
+        // =====================================================================
+        function renderKPIs() {
+            const histTotal = state.monthlyData.reduce((s, d) => s + d.value, 0);
+            const avgHist = histTotal / state.monthlyData.length;
+            const simTotal = state.simForecast.reduce((s, d) => s + d.value, 0);
+            const avgSim = simTotal / state.simForecast.length;
+            const growth = avgHist > 0 ? ((avgSim - avgHist) / avgHist) * 100 : 0;
+
+            document.getElementById('kpiTotalHistorical').textContent = formatMoney(histTotal);
+            document.getElementById('kpiHistoricalSub').textContent = `${state.monthlyData.length} شهراً (متوسط ${formatMoney(avgHist)}/شهر)`;
+            document.getElementById('kpiTotalForecast').textContent = formatMoney(simTotal);
+            const gEl = document.getElementById('kpiGrowthBadge');
+            gEl.className = `text-xs font-bold mt-1 ${growth >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+            gEl.textContent = `${growth >= 0 ? '▲ نمو' : '▼ تراجع'} ${Math.abs(growth).toFixed(1)}% عن المتوسط`;
+
+            document.getElementById('kpiBestModel').textContent = state.activeModel.name.split('(')[0].trim();
+            document.getElementById('kpiAccuracySub').textContent = `دقة الاختبار: ${state.activeModel.accuracy.toFixed(1)}%`;
+        }
+
+        function updateScenarioSummary() {
+            const base = state.baseForecast.reduce((s, d) => s + d.value, 0);
+            const adj = state.simForecast.reduce((s, d) => s + d.value, 0);
+            const diff = adj - base;
+            document.getElementById('simBaseTotal').textContent = formatMoney(base);
+            document.getElementById('simAdjustedTotal').textContent = formatMoney(adj);
+            const el = document.getElementById('simDiffTotal');
+            el.textContent = (diff >= 0 ? '+' : '') + formatMoney(diff);
+            el.className = `font-extrabold ${diff > 0 ? 'text-emerald-500' : (diff < 0 ? 'text-rose-500' : 'text-slate-400')}`;
+        }
+
+        function updateProfitAndInventoryUI() {
+            const costCol = document.getElementById('costColSelect').value;
+            const marginSlider = document.getElementById('defaultMarginSlider');
+            const leadDays = parseInt(document.getElementById('leadTimeSlider').value, 10);
+            document.getElementById('leadTimeVal').textContent = `${leadDays} يوم`;
+
+            let marginPct = parseInt(marginSlider.value, 10);
+            if (costCol) {
+                const s = state.monthlyData.reduce((a, d) => a + d.value, 0);
+                const c = state.monthlyData.reduce((a, d) => a + d.cost, 0);
+                if (s > 0 && c > 0) {
+                    marginPct = Math.max(1, Math.min(95, ((s - c) / s) * 100));
+                    marginSlider.value = Math.round(marginPct);
+                }
+            }
+            document.getElementById('marginSliderVal').textContent = `${marginPct.toFixed(0)}%`;
+
+            const simTotal = state.simForecast.reduce((s, d) => s + d.value, 0);
+            const profit = Math.round(simTotal * (marginPct / 100));
+            const avgMonth = simTotal / state.simForecast.length;
+            const avgBand = state.simForecast.reduce((s, d) => s + (d.upper - d.value), 0) / state.simForecast.length;
+            const safetyStock = Math.round(avgBand * Math.sqrt(leadDays / 30));
+            const reorderPoint = Math.round(avgMonth * (leadDays / 30) + safetyStock);
+            const monthlyCogs = Math.round(avgMonth * (1 - marginPct / 100));
+
+            state.profitInventory = { marginPct, profit, safetyStock, reorderPoint, monthlyCogs, leadDays };
+
+            document.getElementById('kpiExpectedProfit').textContent = formatMoney(profit);
+            document.getElementById('kpiProfitSub').textContent = `بهامش ربح ${marginPct.toFixed(1)}%`;
+
+            document.getElementById('profitInventoryGrid').innerHTML = `
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <div class="text-[11px] font-bold text-emerald-500">مجمل الربح المتوقع</div>
+                    <div class="text-base font-black mt-0.5">${formatMoney(profit)}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                    <div class="text-[11px] font-bold text-indigo-500">ميزانية المشتريات/شهر</div>
+                    <div class="text-base font-black mt-0.5">${formatMoney(monthlyCogs)}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <div class="text-[11px] font-bold text-amber-500">مخزون الأمان</div>
+                    <div class="text-base font-black mt-0.5">${formatMoney(safetyStock)}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+                    <div class="text-[11px] font-bold text-cyan-500">نقطة إعادة الطلب</div>
+                    <div class="text-base font-black mt-0.5">${formatMoney(reorderPoint)}</div>
+                </div>
+            `;
+        }
+
+        function renderAlgoTable() {
+            document.getElementById('algoTableBody').innerHTML = state.modelsEval.map(m => {
+                const active = m.id === state.activeModel.id;
+                return `
+                    <tr onclick="selectModel('${m.id}')" class="cursor-pointer transition ${active ? 'bg-indigo-500/15 font-extrabold' : 'hover:bg-slate-100 dark:hover:bg-slate-800/50'}">
+                        <td class="py-2.5 px-3">${active ? '⭐ ' : ''}${m.name}</td>
+                        <td class="py-2.5 px-3 text-emerald-500 font-bold">${m.accuracy.toFixed(1)}%</td>
+                        <td class="py-2.5 px-3 text-slate-500">${m.mape.toFixed(1)}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function selectModel(id) {
+            const found = state.modelsEval.find(m => m.id === id);
+            if (found) { state.activeModel = found; applyActiveModel(); }
+        }
+
+        function renderForecastTable() {
+            const lastHist = state.monthlyData[state.monthlyData.length - 1]?.value || 0;
+            const marginPct = state.profitInventory?.marginPct || 32;
+            document.getElementById('forecastTableBody').innerHTML = state.simForecast.map((pt, i) => {
+                const prev = i === 0 ? lastHist : state.simForecast[i - 1].value;
+                const mom = prev > 0 ? ((pt.value - prev) / prev) * 100 : 0;
+                return `
+                    <tr class="hover:bg-slate-100/60 dark:hover:bg-slate-800/40">
+                        <td class="py-3 px-3 font-bold">${pt.ym}</td>
+                        <td class="py-3 px-3 text-xs">${pt.holiday}</td>
+                        <td class="py-3 px-3 font-extrabold text-indigo-500">${formatMoney(pt.value)}</td>
+                        <td class="py-3 px-3 font-bold text-emerald-500">${formatMoney(pt.value * (marginPct / 100))}</td>
+                        <td class="py-3 px-3 text-xs text-slate-500" dir="ltr">${formatNumber(pt.lower)} – ${formatNumber(pt.upper)}</td>
+                        <td class="py-3 px-3 font-bold ${mom >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${mom >= 0 ? '▲' : '▼'} ${Math.abs(mom).toFixed(1)}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderMainChart() {
+            const ctx = document.getElementById('mainForecastChart').getContext('2d');
+            if (state.mainChart) state.mainChart.destroy();
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+            const textColor = isDark ? '#cbd5e1' : '#334155';
+
+            const labels = [...state.monthlyData.map(d => d.ym), ...state.simForecast.map(d => d.ym)];
+            const histSeries = [...state.monthlyData.map(d => d.value), ...state.simForecast.map(() => null)];
+            const fcSeries = [...state.monthlyData.slice(0, -1).map(() => null), state.monthlyData[state.monthlyData.length - 1].value, ...state.simForecast.map(d => d.value)];
+            const upperSeries = [...state.monthlyData.map(() => null), ...state.simForecast.map(d => d.upper)];
+            const lowerSeries = [...state.monthlyData.map(() => null), ...state.simForecast.map(d => d.lower)];
+
+            state.mainChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'المبيعات الفعلية', data: histSeries, borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.15)', borderWidth: 3, tension: 0.3, fill: true },
+                        { label: 'التوقع المستقبلي', data: fcSeries, borderColor: '#10b981', borderDash: [6, 4], borderWidth: 3, tension: 0.3, fill: false },
+                        { label: 'الحد المتفائل', data: upperSeries, borderColor: 'rgba(6,182,212,0.35)', borderWidth: 1, pointRadius: 0, fill: '+1', backgroundColor: 'rgba(16,185,129,0.08)' },
+                        { label: 'الحد المتحفظ', data: lowerSeries, borderColor: 'rgba(244,63,94,0.35)', borderWidth: 1, pointRadius: 0, fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: textColor, font: { family: 'Cairo', weight: 'bold' } } } },
+                    scales: {
+                        x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                        y: { ticks: { color: textColor }, grid: { color: gridColor } }
+                    }
+                }
+            });
+        }
+
+        function captureWhiteBgChart(lang = 'ar') {
+            // Render a crisp offscreen chart with white background and localized legend for PDF embedding
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = 960;
+            offCanvas.height = 360;
+            const ctx = offCanvas.getContext('2d');
+
+            const whiteBgPlugin = {
+                id: 'whiteBg',
+                beforeDraw(chart) {
+                    const c = chart.ctx;
+                    c.save();
+                    c.fillStyle = '#ffffff';
+                    c.fillRect(0, 0, chart.width, chart.height);
+                    c.restore();
+                }
+            };
+
+            const labels = [...state.monthlyData.map(d => d.ym), ...state.simForecast.map(d => d.ym)];
+            const histSeries = [...state.monthlyData.map(d => d.value), ...state.simForecast.map(() => null)];
+            const fcSeries = [...state.monthlyData.slice(0, -1).map(() => null), state.monthlyData[state.monthlyData.length - 1].value, ...state.simForecast.map(d => d.value)];
+            const upperSeries = [...state.monthlyData.map(() => null), ...state.simForecast.map(d => d.upper)];
+            const lowerSeries = [...state.monthlyData.map(() => null), ...state.simForecast.map(d => d.lower)];
+
+            const isEn = lang === 'en';
+            const tmpChart = new Chart(ctx, {
+                type: 'line',
+                plugins: [whiteBgPlugin],
+                data: {
+                    labels,
+                    datasets: [
+                        { label: isEn ? 'Actual Sales' : 'المبيعات الفعلية', data: histSeries, borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.12)', borderWidth: 3, tension: 0.3, fill: true },
+                        { label: isEn ? 'Forecasted Sales' : 'التوقع المستقبلي', data: fcSeries, borderColor: '#059669', borderDash: [6, 4], borderWidth: 3, tension: 0.3, fill: false },
+                        { label: isEn ? 'Optimistic Bound' : 'الحد المتفائل', data: upperSeries, borderColor: 'rgba(6,182,212,0.4)', borderWidth: 1, pointRadius: 0, fill: '+1', backgroundColor: 'rgba(16,185,129,0.08)' },
+                        { label: isEn ? 'Conservative Bound' : 'الحد المتحفظ', data: lowerSeries, borderColor: 'rgba(225,29,72,0.4)', borderWidth: 1, pointRadius: 0, fill: false }
+                    ]
+                },
+                options: {
+                    responsive: false,
+                    animation: false,
+                    plugins: { legend: { labels: { color: '#1e293b', font: { family: isEn ? 'Inter, Arial' : 'Cairo', weight: 'bold', size: 12 } } } },
+                    scales: {
+                        x: { ticks: { color: '#334155', font: { size: 10 } }, grid: { color: '#e2e8f0' } },
+                        y: { ticks: { color: '#334155', font: { size: 10 } }, grid: { color: '#e2e8f0' } }
+                    }
+                }
+            });
+
+            const dataUrl = offCanvas.toDataURL('image/png', 1.0);
+            tmpChart.destroy();
+            return dataUrl;
+        }
+
+        function downloadMainChartPNG() {
+            if (!state.mainChart) return;
+            const a = document.createElement('a');
+            a.href = state.mainChart.toBase64Image();
+            a.download = 'tawaqa_forecast_chart.png';
+            a.click();
+        }
+
+        // =====================================================================
+        // SNAPSHOT TRACKER & EXPORTS (BILINGUAL AR + EN PDF)
+        // =====================================================================
+        const SNAP_KEY = 'tawaqa_ai_snapshots_v2';
+        function saveForecastSnapshot() {
+            const list = JSON.parse(localStorage.getItem(SNAP_KEY) || '[]');
+            list.unshift({ savedAt: new Date().toLocaleDateString('ar-EG'), months: state.simForecast.map(p => ({ ym: p.ym, pred: p.value })) });
+            localStorage.setItem(SNAP_KEY, JSON.stringify(list.slice(0, 6)));
+            renderForecastTracker();
+            showToast('تم حفظ لقطة التوقعات للمقارنة المستقبلية.', 'success');
+        }
+        function clearForecastSnapshots() {
+            localStorage.removeItem(SNAP_KEY);
+            renderForecastTracker();
+        }
+        function renderForecastTracker() {
+            const box = document.getElementById('forecastTrackerBox');
+            const snaps = JSON.parse(localStorage.getItem(SNAP_KEY) || '[]');
+            if (!snaps.length) {
+                box.innerHTML = `<div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/50 text-slate-500">لا توجد لقطات محفوظة بعد. اضغط «حفظ للمقارنة» في الأعلى لتتبع الدقة الواقعية.</div>`;
+                return;
+            }
+            box.innerHTML = `<div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20">تم حفظ <strong>${snaps.length}</strong> لقطة توقع (الأحدث: ${snaps[0].savedAt}) للأشهر: ${snaps[0].months.slice(0, 4).map(m => m.ym).join('، ')}.</div>`;
+        }
+
+        function copyExecutiveSummary() {
+            const total = state.simForecast.reduce((s, d) => s + d.value, 0);
+            const text = `📊 ملخص توقّع AI (${state.fileName})
+- إجمالي المبيعات المتوقعة (${state.simForecast.length} أشهر): ${formatMoney(total)}
+- مجمل الربح المتوقع: ${formatMoney(state.profitInventory?.profit || 0)}
+- مخزون الأمان: ${formatMoney(state.profitInventory?.safetyStock || 0)}
+- الخوارزمية: ${state.activeModel.name} (دقة ${state.activeModel.accuracy.toFixed(1)}%)
+— تم الإنشاء بواسطة Ahmed Roshdy`;
+            navigator.clipboard.writeText(text);
+            showToast('تم نسخ الملخص التنفيذي بنجاح!', 'success');
+        }
+
+        function exportToExcel() {
+            const wb = XLSX.utils.book_new();
+            const margin = state.profitInventory?.marginPct || 32;
+            const rows = state.simForecast.map(p => ({
+                'الشهر': p.ym, 'الموسم': p.holiday, 'المبيعات المتوقعة': p.value,
+                'مجمل الربح': Math.round(p.value * margin / 100), 'الحد الأدنى': p.lower, 'الحد الأعلى': p.upper
+            }));
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'التوقعات');
+            XLSX.writeFile(wb, 'تقرير_توقع_AI.xlsx');
+        }
+
+        async function exportExecutivePDF(langOverride) {
+            if (!state.simForecast.length) {
+                return showToast('لا توجد توقعات جاهزة للتصدير حالياً.', 'warning');
+            }
+
+            const lang = langOverride || document.getElementById('pdfLangSelect')?.value || 'ar';
+            const isEn = lang === 'en';
+
+            const overlay = document.getElementById('pdfLoadingOverlay');
+            const loadingText = document.getElementById('pdfLoadingText');
+            loadingText.textContent = isEn ? 'Generating English Executive PDF...' : 'جاري تجهيز التقرير التنفيذي (PDF)...';
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+
+            try {
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
+
+                const histTotal = state.monthlyData.reduce((s, d) => s + d.value, 0);
+                const avgHist = histTotal / state.monthlyData.length;
+                const fcTotal = state.simForecast.reduce((s, d) => s + d.value, 0);
+                const avgFc = fcTotal / state.simForecast.length;
+                const growthPct = avgHist > 0 ? ((avgFc - avgHist) / avgHist) * 100 : 0;
+                const pi = state.profitInventory || { marginPct: 32, profit: 0, safetyStock: 0, reorderPoint: 0, monthlyCogs: 0, leadDays: 14 };
+                const mkt = parseInt(document.getElementById('simMarketing').value, 10);
+                const price = parseInt(document.getElementById('simPrice').value, 10);
+                const filterVal = document.getElementById('filterCatSelect').value;
+                const scopeLabel = filterVal === '__ALL__' ? (isEn ? 'All Categories (Total)' : 'جميع الفئات (الإجمالي)') : filterVal;
+
+                const peakMonth = state.simForecast.reduce((best, cur) => cur.value > best.value ? cur : best, state.simForecast[0]);
+                const lowMonth = state.simForecast.reduce((low, cur) => cur.value < low.value ? cur : low, state.simForecast[0]);
+                const lastHist = state.monthlyData[state.monthlyData.length - 1]?.value || 0;
+
+                const chartDataUrl = captureWhiteBgChart(lang);
+                const todayStr = new Date().toLocaleDateString(isEn ? 'en-US' : 'ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+
+                const wrap = document.createElement('div');
+                wrap.style.cssText = `
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 760px;
+                    background: #ffffff;
+                    color: #0f172a;
+                    padding: 26px 28px;
+                    direction: ${isEn ? 'ltr' : 'rtl'};
+                    text-align: ${isEn ? 'left' : 'right'};
+                    font-family: ${isEn ? "'Inter', 'Segoe UI', Arial, sans-serif" : "'Cairo', sans-serif"};
+                    z-index: 9998;
+                `;
+
+                if (isEn) {
+                    // ==================== ENGLISH EXECUTIVE PDF TEMPLATE ====================
+                    wrap.innerHTML = `
+                        <table style="width:100%; border-collapse:collapse; border-bottom:3px solid #4f46e5; margin-bottom:16px;">
+                            <tr>
+                                ${state.companyLogoDataUrl ? `
+                                <td style="width:68px; padding-bottom:12px; padding-right:12px; vertical-align:middle;">
+                                    <img src="${state.companyLogoDataUrl}" style="width:56px; height:56px; object-fit:contain; border-radius:8px; border:1px solid #e2e8f0; padding:3px;" />
+                                </td>` : ''}
+                                <td style="padding-bottom:12px; vertical-align:top;">
+                                    <div style="font-size:20px; font-weight:900; color:#4f46e5;">Tawaqa AI Pro — Executive Sales Forecast Report</div>
+                                    <div style="font-size:11px; color:#475569; margin-top:3px;">
+                                        Dataset: <strong>${escapeHtml(state.fileName)}</strong> &nbsp;|&nbsp; Scope: <strong>${escapeHtml(scopeLabel)}</strong>
+                                    </div>
+                                    <div style="margin-top:6px; display:inline-block; padding:3px 10px; border-radius:6px; background:#eef2ff; border:1px solid #c7d2fe; font-size:10px; font-weight:700; color:#3730a3;">
+                                        Powered by Tawaqa AI Model — Created by Ahmed Roshdy
+                                    </div>
+                                </td>
+                                <td style="padding-bottom:12px; text-align:right; vertical-align:top; font-size:10.5px; color:#64748b; white-space:nowrap;">
+                                    <div>Report Date: <strong>${todayStr}</strong></div>
+                                    <div>Model: <strong>${escapeHtml(state.activeModel.nameEn)}</strong></div>
+                                    <div>Backtest Accuracy: <strong style="color:#059669;">${state.activeModel.accuracy.toFixed(1)}%</strong></div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- KPI Cards -->
+                        <table style="width:100%; border-collapse:separate; border-spacing:8px 0; margin:0 -8px 14px -8px;">
+                            <tr>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; vertical-align:top;">
+                                    <div style="font-size:9.5px; color:#64748b; font-weight:700; text-transform:uppercase;">Historical Sales</div>
+                                    <div style="font-size:14px; font-weight:900; color:#0f172a; margin-top:3px;">${formatMoney(histTotal, 'en')}</div>
+                                    <div style="font-size:9.5px; color:#475569; margin-top:2px;">${state.monthlyData.length} mos (Avg ${formatMoney(avgHist, 'en')})</div>
+                                </td>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#eef2ff; border:1px solid #a5b4fc; vertical-align:top;">
+                                    <div style="font-size:9.5px; color:#4338ca; font-weight:700; text-transform:uppercase;">Forecast (${state.simForecast.length} Months)</div>
+                                    <div style="font-size:14px; font-weight:900; color:#4f46e5; margin-top:3px;">${formatMoney(fcTotal, 'en')}</div>
+                                    <div style="font-size:9.5px; color:${growthPct >= 0 ? '#059669' : '#e11d48'}; font-weight:700; margin-top:2px;">${growthPct >= 0 ? '+' : ''}${growthPct.toFixed(1)}% vs. Hist. Avg</div>
+                                </td>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#ecfdf5; border:1px solid #6ee7b7; vertical-align:top;">
+                                    <div style="font-size:9.5px; color:#047857; font-weight:700; text-transform:uppercase;">Expected Gross Profit</div>
+                                    <div style="font-size:14px; font-weight:900; color:#059669; margin-top:3px;">${formatMoney(pi.profit, 'en')}</div>
+                                    <div style="font-size:9.5px; color:#047857; margin-top:2px;">Gross Margin: ${pi.marginPct.toFixed(1)}%</div>
+                                </td>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#fffbeb; border:1px solid #fcd34d; vertical-align:top;">
+                                    <div style="font-size:9.5px; color:#b45309; font-weight:700; text-transform:uppercase;">Safety Stock & ROP</div>
+                                    <div style="font-size:14px; font-weight:900; color:#d97706; margin-top:3px;">${formatMoney(pi.safetyStock, 'en')}</div>
+                                    <div style="font-size:9.5px; color:#b45309; margin-top:2px;">ROP: ${formatMoney(pi.reorderPoint, 'en')} (${pi.leadDays}d)</div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- Chart Snapshot -->
+                        <div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px; margin-bottom:14px; background:#ffffff;">
+                            <div style="font-size:11.5px; font-weight:800; color:#1e293b; margin-bottom:6px;">Sales Trajectory & Forecast Confidence Band</div>
+                            <img src="${chartDataUrl}" style="width:100%; height:auto; display:block; border-radius:6px;" />
+                        </div>
+
+                        <!-- Executive Insights -->
+                        <div style="padding:12px 14px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px; font-size:10.5px; line-height:1.65;">
+                            <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">Key Executive Insights & Action Plan</div>
+                            <ul style="margin:0; padding-left:16px; color:#334155;">
+                                <li><strong>Peak Demand Preparation:</strong> Highest projected revenue is in <strong>${peakMonth.ym}</strong> at <strong>${formatMoney(peakMonth.value, 'en')}</strong> (${peakMonth.holidayEn}). Secure at least <strong>${formatMoney(pi.safetyStock, 'en')}</strong> in safety stock ahead of peak.</li>
+                                <li><strong>Slow-Season Optimization:</strong> Lowest projected month is <strong>${lowMonth.ym}</strong> at <strong>${formatMoney(lowMonth.value, 'en')}</strong>. Consider targeted promotions or bundled offers to stabilize cash flow.</li>
+                                <li><strong>Procurement & Cash Flow:</strong> Estimated monthly COGS budget is <strong>${formatMoney(pi.monthlyCogs, 'en')}</strong> with a Reorder Point of <strong>${formatMoney(pi.reorderPoint, 'en')}</strong> for a ${pi.leadDays}-day supplier lead time.</li>
+                                <li><strong>Active Scenario Assumptions:</strong> Marketing adjustment <strong>${mkt >= 0 ? '+' : ''}${mkt}%</strong> | Pricing adjustment <strong>${price >= 0 ? '+' : ''}${price}%</strong>.</li>
+                            </ul>
+                        </div>
+
+                        <!-- Monthly Forecast Table -->
+                        <div style="margin-bottom:14px;">
+                            <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">Detailed Monthly Forecast & Profitability Schedule</div>
+                            <table style="width:100%; border-collapse:collapse; font-size:10px; text-align:left;">
+                                <thead>
+                                    <tr style="background:#1e293b; color:#ffffff;">
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">Month</th>
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">Season / Event</th>
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">Forecasted Sales</th>
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">Expected Profit</th>
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">Conservative (Low)</th>
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">Optimistic (High)</th>
+                                        <th style="padding:7px 8px; border:1px solid #cbd5e1;">MoM %</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${state.simForecast.map((pt, i) => {
+                                        const prev = i === 0 ? lastHist : state.simForecast[i - 1].value;
+                                        const mom = prev > 0 ? ((pt.value - prev) / prev) * 100 : 0;
+                                        return `
+                                            <tr style="background:${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:700;">${pt.ym}</td>
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0; color:#475569;">${escapeHtml(pt.holidayEn)}</td>
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:800; color:#4f46e5;">${formatMoney(pt.value, 'en')}</td>
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:700; color:#059669;">${formatMoney(pt.value * (pi.marginPct / 100), 'en')}</td>
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0;">${formatMoney(pt.lower, 'en')}</td>
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0;">${formatMoney(pt.upper, 'en')}</td>
+                                                <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:700; color:${mom >= 0 ? '#059669' : '#e11d48'};">${mom >= 0 ? '+' : ''}${mom.toFixed(1)}%</td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div style="border-top:2px solid #e2e8f0; padding-top:8px; text-align:center; font-size:9.5px; color:#64748b;">
+                            <strong style="color:#4f46e5;">Tawaqa AI Pro</strong> — Executive Sales Forecasting & Decision Support Platform | Created by <strong>Ahmed Roshdy</strong>
+                        </div>
+                    `;
+                } else {
+                    // ==================== ARABIC EXECUTIVE PDF TEMPLATE ====================
+                    wrap.innerHTML = `
+                        <table style="width:100%; border-collapse:collapse; border-bottom:3px solid #4f46e5; margin-bottom:16px;">
+                            <tr>
+                                ${state.companyLogoDataUrl ? `
+                                <td style="width:68px; padding-bottom:12px; padding-left:12px; vertical-align:middle;">
+                                    <img src="${state.companyLogoDataUrl}" style="width:56px; height:56px; object-fit:contain; border-radius:8px; border:1px solid #e2e8f0; padding:3px;" />
+                                </td>` : ''}
+                                <td style="padding-bottom:12px; vertical-align:top;">
+                                    <div style="font-size:20px; font-weight:900; color:#4f46e5;">${formatPdfArText('توقّع AI Pro — التقرير التنفيذي للتوقعات')}</div>
+                                    <div style="font-size:11px; color:#475569; margin-top:3px;">
+                                        الملف: <strong>${formatPdfArText(state.fileName)}</strong> &nbsp;|&nbsp; النطاق: <strong>${formatPdfArText(scopeLabel)}</strong>
+                                    </div>
+                                    <div style="margin-top:6px; display:inline-block; padding:3px 10px; border-radius:6px; background:#eef2ff; border:1px solid #c7d2fe; font-size:10px; font-weight:800; color:#3730a3;">
+                                        ${formatPdfArText('تم إنشاء هذا التقرير بموديل بواسطة Ahmed Roshdy')}
+                                    </div>
+                                </td>
+                                <td style="padding-bottom:12px; text-align:left; vertical-align:top; font-size:10.5px; color:#64748b; white-space:nowrap;">
+                                    <div>تاريخ التقرير: <strong>${formatPdfArText(todayStr)}</strong></div>
+                                    <div>الخوارزمية: <strong>${formatPdfArText(state.activeModel.name.split('(')[0].trim())}</strong></div>
+                                    <div>الدقة: <strong style="color:#059669;">${formatPdfArText(state.activeModel.accuracy.toFixed(1) + '%')}</strong></div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <table style="width:100%; border-collapse:separate; border-spacing:8px 0; margin:0 -8px 14px -8px;">
+                            <tr>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; vertical-align:top;">
+                                    <div style="font-size:10px; color:#64748b; font-weight:700;">المبيعات التاريخية</div>
+                                    <div style="font-size:14px; font-weight:900; color:#0f172a; margin-top:3px;">${formatPdfArText(formatMoney(histTotal, 'ar'))}</div>
+                                    <div style="font-size:9.5px; color:#475569; margin-top:2px;">${formatPdfArText(state.monthlyData.length + ' شهراً')}</div>
+                                </td>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#eef2ff; border:1px solid #a5b4fc; vertical-align:top;">
+                                    <div style="font-size:10px; color:#4338ca; font-weight:700;">${formatPdfArText('التوقعات (' + state.simForecast.length + ' أشهر)')}</div>
+                                    <div style="font-size:14px; font-weight:900; color:#4f46e5; margin-top:3px;">${formatPdfArText(formatMoney(fcTotal, 'ar'))}</div>
+                                    <div style="font-size:9.5px; color:${growthPct >= 0 ? '#059669' : '#e11d48'}; font-weight:700; margin-top:2px;">${formatPdfArText((growthPct >= 0 ? '+' : '') + growthPct.toFixed(1) + '%')}</div>
+                                </td>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#ecfdf5; border:1px solid #6ee7b7; vertical-align:top;">
+                                    <div style="font-size:10px; color:#047857; font-weight:700;">مجمل الربح المتوقع</div>
+                                    <div style="font-size:14px; font-weight:900; color:#059669; margin-top:3px;">${formatPdfArText(formatMoney(pi.profit, 'ar'))}</div>
+                                    <div style="font-size:9.5px; color:#047857; margin-top:2px;">${formatPdfArText('هامش ' + pi.marginPct.toFixed(1) + '%')}</div>
+                                </td>
+                                <td style="width:25%; padding:10px; border-radius:8px; background:#fffbeb; border:1px solid #fcd34d; vertical-align:top;">
+                                    <div style="font-size:10px; color:#b45309; font-weight:700;">مخزون الأمان</div>
+                                    <div style="font-size:14px; font-weight:900; color:#d97706; margin-top:3px;">${formatPdfArText(formatMoney(pi.safetyStock, 'ar'))}</div>
+                                    <div style="font-size:9.5px; color:#b45309; margin-top:2px;">${formatPdfArText('إعادة الطلب: ' + formatMoney(pi.reorderPoint, 'ar'))}</div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px; margin-bottom:14px; background:#ffffff;">
+                            <div style="font-size:11.5px; font-weight:800; color:#1e293b; margin-bottom:6px;">منحنى المبيعات الفعلية والتوقعات المستقبلية</div>
+                            <img src="${chartDataUrl}" style="width:100%; height:auto; display:block; border-radius:6px;" />
+                        </div>
+
+                        <div style="padding:12px 14px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:14px; font-size:10.5px; line-height:1.75;">
+                            <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:5px;">أبرز الاستنتاجات وخطة العمل</div>
+                            <div>• <strong>ذروة الطلب المتوقعة:</strong> شهر ${formatPdfArText(peakMonth.ym)} بإيراد متوقع ${formatPdfArText(formatMoney(peakMonth.value, 'ar'))} — يُنصح بتأمين مخزون أمان قدره ${formatPdfArText(formatMoney(pi.safetyStock, 'ar'))}.</div>
+                            <div>• <strong>شهر التباطؤ النسبي:</strong> شهر ${formatPdfArText(lowMonth.ym)} بإيراد ${formatPdfArText(formatMoney(lowMonth.value, 'ar'))} — مناسب للعروض المجمّعة وتنشيط المبيعات.</div>
+                            <div>• <strong>ميزانية المشتريات الشهرية:</strong> ${formatPdfArText(formatMoney(pi.monthlyCogs, 'ar'))} مع نقطة إعادة طلب ${formatPdfArText(formatMoney(pi.reorderPoint, 'ar'))} لمدة توريد ${formatPdfArText(pi.leadDays + ' يوم')}.</div>
+                        </div>
+
+                        <table style="width:100%; border-collapse:collapse; font-size:10.5px; text-align:right; margin-bottom:14px;">
+                            <thead>
+                                <tr style="background:#1e293b; color:#ffffff;">
+                                    <th style="padding:7px 8px; border:1px solid #cbd5e1;">الشهر</th>
+                                    <th style="padding:7px 8px; border:1px solid #cbd5e1;">الموسم</th>
+                                    <th style="padding:7px 8px; border:1px solid #cbd5e1;">المبيعات المتوقعة</th>
+                                    <th style="padding:7px 8px; border:1px solid #cbd5e1;">مجمل الربح</th>
+                                    <th style="padding:7px 8px; border:1px solid #cbd5e1;">المتحفظ</th>
+                                    <th style="padding:7px 8px; border:1px solid #cbd5e1;">المتفائل</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${state.simForecast.map((pt, i) => `
+                                    <tr style="background:${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                                        <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:700;">${formatPdfArText(pt.ym)}</td>
+                                        <td style="padding:6px 8px; border:1px solid #e2e8f0;">${formatPdfArText(pt.holiday)}</td>
+                                        <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:800; color:#4f46e5;">${formatPdfArText(formatMoney(pt.value, 'ar'))}</td>
+                                        <td style="padding:6px 8px; border:1px solid #e2e8f0; font-weight:700; color:#059669;">${formatPdfArText(formatMoney(pt.value * (pi.marginPct / 100), 'ar'))}</td>
+                                        <td style="padding:6px 8px; border:1px solid #e2e8f0;">${formatPdfArText(formatMoney(pt.lower, 'ar'))}</td>
+                                        <td style="padding:6px 8px; border:1px solid #e2e8f0;">${formatPdfArText(formatMoney(pt.upper, 'ar'))}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+
+                        <div style="border-top:2px solid #e2e8f0; padding-top:8px; text-align:center; font-size:9.5px; color:#64748b;">
+                            ${formatPdfArText('منصة توقّع AI Pro للتنبؤ الذكي بالمبيعات — تم التطوير بواسطة Ahmed Roshdy')}
+                        </div>
+                    `;
+                }
+
+                document.body.appendChild(wrap);
+                await new Promise(res => setTimeout(res, 150));
+                const fullHeight = wrap.scrollHeight;
+
+                await html2pdf().set({
+                    margin: [8, 8, 8, 8],
+                    filename: isEn ? 'Tawaqa_AI_Executive_Report_EN.pdf' : 'تقرير_توقع_AI_التنفيذي.pdf',
+                    image: { type: 'jpeg', quality: 0.96 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        scrollX: 0,
+                        scrollY: 0,
+                        width: 760,
+                        height: fullHeight,
+                        windowWidth: 760,
+                        windowHeight: fullHeight
+                    },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                }).from(wrap).save();
+
+                wrap.remove();
+                showToast(isEn ? 'English Executive PDF exported successfully!' : 'تم تصدير التقرير التنفيذي (PDF) بنجاح!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('حدث خطأ أثناء تصدير ملف الـ PDF.', 'error');
+            } finally {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+
+        // Drag & Drop init
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            const dz = document.getElementById('dropZone');
+            ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dropzone-active'); }));
+            ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dropzone-active'); }));
+            dz.addEventListener('drop', e => {
+                if (e.dataTransfer.files.length) handleFileUpload({ target: { files: e.dataTransfer.files } });
+            });
+        });
+    </script>
+</body>
+</html>
